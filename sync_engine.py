@@ -12,7 +12,7 @@ from config import Config
 class SyncResult:
     files_copied: int = 0
     files_deleted: int = 0
-    errors: list = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
 
 def _matches_any(name: str, patterns: list) -> bool:
@@ -72,6 +72,12 @@ def run(cfg: Config) -> SyncResult:
     src = Path(cfg.source)
     dst = Path(cfg.destination)
 
+    if not src.exists():
+        msg = f"Source not found: {src}"
+        logger.error(msg)
+        result.errors.append(msg)
+        return result
+
     if not dst.exists():
         if not dst.parent.exists():
             msg = f"Destination not reachable: {dst}"
@@ -79,12 +85,6 @@ def run(cfg: Config) -> SyncResult:
             result.errors.append(msg)
             return result
         dst.mkdir(parents=True, exist_ok=True)
-
-    if not src.exists():
-        msg = f"Source not found: {src}"
-        logger.error(msg)
-        result.errors.append(msg)
-        return result
 
     if cfg.folders == "all":
         folders = [f for f in src.iterdir() if f.is_dir()]
