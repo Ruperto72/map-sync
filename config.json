@@ -1,0 +1,7 @@
+{
+  "source": "C:/path/to/source",
+  "destination": "C:/path/to/destination",
+  "folders": "all",
+  "exclude_patterns": ["*.ini", "thumbs.db", "desktop.ini"],
+  "autostart": false
+}
