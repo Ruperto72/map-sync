@@ -1,0 +1,65 @@
+import json
+import winreg
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Union
+
+CONFIG_PATH = Path(__file__).parent / "config.json"
+_AUTOSTART_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_AUTOSTART_NAME = "MapSync"
+
+
+@dataclass
+class Config:
+    source: str = ""
+    destination: str = ""
+    folders: Union[str, list] = "all"
+    exclude_patterns: list = field(default_factory=list)
+    autostart: bool = False
+
+
+def load() -> Config:
+    if not CONFIG_PATH.exists():
+        return Config()
+    with open(CONFIG_PATH, encoding="utf-8") as f:
+        data = json.load(f)
+    return Config(
+        source=data.get("source", ""),
+        destination=data.get("destination", ""),
+        folders=data.get("folders", "all"),
+        exclude_patterns=data.get("exclude_patterns", []),
+        autostart=data.get("autostart", False),
+    )
+
+
+def save(cfg: Config) -> None:
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "source": cfg.source,
+                "destination": cfg.destination,
+                "folders": cfg.folders,
+                "exclude_patterns": cfg.exclude_patterns,
+                "autostart": cfg.autostart,
+            },
+            f,
+            indent=2,
+        )
+
+
+def set_autostart(enabled: bool) -> None:
+    import sys
+    exe = sys.executable
+    script = str(Path(__file__).parent / "main.py")
+    cmd = f'"{exe}" "{script}"'
+    key = winreg.OpenKey(
+        winreg.HKEY_CURRENT_USER, _AUTOSTART_KEY, 0, winreg.KEY_SET_VALUE
+    )
+    with key:
+        if enabled:
+            winreg.SetValueEx(key, _AUTOSTART_NAME, 0, winreg.REG_SZ, cmd)
+        else:
+            try:
+                winreg.DeleteValue(key, _AUTOSTART_NAME)
+            except FileNotFoundError:
+                pass
