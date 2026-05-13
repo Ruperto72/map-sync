@@ -15,11 +15,11 @@ class SyncResult:
     errors: list[str] = field(default_factory=list)
 
 
-def _matches_any(name: str, patterns: list) -> bool:
+def _matches_any(name: str, patterns: list[str]) -> bool:
     return any(fnmatch.fnmatch(name, p) for p in patterns)
 
 
-def _sync_dir(src: Path, dst: Path, exclude: list, result: SyncResult) -> None:
+def _sync_dir(src: Path, dst: Path, exclude: list[str], result: SyncResult) -> None:
     dst.mkdir(parents=True, exist_ok=True)
 
     for src_file in src.rglob("*"):
