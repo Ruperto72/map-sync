@@ -1,8 +1,9 @@
 import json
+import sys
 import winreg
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Union
+from typing import Literal, Union
 
 CONFIG_PATH = Path(__file__).parent / "config.json"
 _AUTOSTART_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -13,7 +14,7 @@ _AUTOSTART_NAME = "MapSync"
 class Config:
     source: str = ""
     destination: str = ""
-    folders: Union[str, list] = "all"
+    folders: Union[Literal["all"], list[str]] = "all"
     exclude_patterns: list = field(default_factory=list)
     autostart: bool = False
 
@@ -48,7 +49,10 @@ def save(cfg: Config) -> None:
 
 
 def set_autostart(enabled: bool) -> None:
-    import sys
+    """Set or remove MapSync from Windows autostart registry.
+
+    Raises OSError (including PermissionError) if winreg.OpenKey fails.
+    """
     exe = sys.executable
     script = str(Path(__file__).parent / "main.py")
     cmd = f'"{exe}" "{script}"'
