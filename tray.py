@@ -27,6 +27,7 @@ _ICONS = {
 
 class TrayApp:
     def __init__(self):
+        self._lock = threading.Lock()
         self._last_sync = "Never"
         self._status = "Ready"
         self._syncing = False
@@ -37,7 +38,9 @@ class TrayApp:
             self._icon.notify(msg, title)
 
     def _current_color(self) -> str:
-        if self._syncing:
+        with self._lock:
+            syncing = self._syncing
+        if syncing:
             return "yellow"
         cfg = config.load()
         if not cfg.destination or not Path(cfg.destination).exists():
@@ -45,6 +48,10 @@ class TrayApp:
         return "green"
 
     def _build_menu(self) -> pystray.Menu:
+        with self._lock:
+            last_sync = self._last_sync
+            status = self._status
+            syncing = self._syncing
         cfg = config.load()
         dest_ok = bool(cfg.destination) and Path(cfg.destination).exists()
 
@@ -56,17 +63,22 @@ class TrayApp:
             c = config.load()
             c.autostart = not c.autostart
             config.save(c)
-            config.set_autostart(c.autostart)
-            logger.info(f"Autostart {'enabled' if c.autostart else 'disabled'}")
+            try:
+                config.set_autostart(c.autostart)
+                logger.info(f"Autostart {'enabled' if c.autostart else 'disabled'}")
+            except OSError as exc:
+                logger.error(f"Autostart registry failed: {exc}")
+                c.autostart = not c.autostart
+                config.save(c)
 
         def on_quit(icon, item):
             icon.stop()
 
         return pystray.Menu(
-            pystray.MenuItem("Sync now", on_sync, enabled=dest_ok and not self._syncing),
+            pystray.MenuItem("Sync now", on_sync, enabled=dest_ok and not syncing),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(f"Last sync: {self._last_sync}", None, enabled=False),
-            pystray.MenuItem(f"Status: {self._status}", None, enabled=False),
+            pystray.MenuItem(lambda item: f"Last sync: {self._last_sync}", None, enabled=False),
+            pystray.MenuItem(lambda item: f"Status: {self._status}", None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
                 "Start with Windows",
@@ -83,24 +95,29 @@ class TrayApp:
             self._icon.menu = self._build_menu()
 
     def _do_sync(self) -> None:
-        self._syncing = True
-        self._status = "Syncing..."
+        with self._lock:
+            self._syncing = True
+            self._status = "Syncing..."
         self._refresh()
         try:
             cfg = config.load()
             result = sync_engine.run(cfg)
+            with self._lock:
+                if result.errors:
+                    self._status = f"Error: {result.errors[0][:50]}..."
+                else:
+                    self._status = "OK"
+                self._last_sync = datetime.now().strftime("%Y-%m-%d %H:%M")
             if result.errors:
-                self._status = f"Error: {result.errors[0][:50]}"
                 logger.notify("Sync failed", result.errors[0])
             else:
-                self._status = "OK"
                 logger.notify(
                     "Sync complete",
                     f"{result.files_copied} copied, {result.files_deleted} deleted",
                 )
-            self._last_sync = datetime.now().strftime("%Y-%m-%d %H:%M")
         finally:
-            self._syncing = False
+            with self._lock:
+                self._syncing = False
             self._refresh()
 
     def _watcher(self) -> None:
