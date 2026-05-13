@@ -56,8 +56,10 @@ class TrayApp:
         dest_ok = bool(cfg.destination) and Path(cfg.destination).exists()
 
         def on_sync(icon, item):
-            if not self._syncing:
-                threading.Thread(target=self._do_sync, daemon=True).start()
+            with self._lock:
+                if self._syncing:
+                    return
+            threading.Thread(target=self._do_sync, daemon=True).start()
 
         def on_autostart(icon, item):
             c = config.load()
