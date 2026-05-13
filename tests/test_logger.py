@@ -1,3 +1,4 @@
+import logging
 import logger as log_module
 
 
@@ -9,6 +10,8 @@ def test_setup_creates_log_file(tmp_path, monkeypatch):
     log_module.info("test message")
     assert log_path.exists()
     assert "test message" in log_path.read_text()
+    log_module._log.handlers.clear()
+    log_module._log.addHandler(logging.NullHandler())
 
 
 def test_notify_calls_registered_fn():

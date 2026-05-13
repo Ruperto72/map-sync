@@ -1,6 +1,7 @@
 import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import Callable, Optional
 
 LOG_PATH = Path(__file__).parent / "map_sync.log"
 
@@ -11,6 +12,8 @@ _notify_fn = None
 
 
 def setup() -> None:
+    if any(isinstance(h, RotatingFileHandler) for h in _log.handlers):
+        return
     _log.setLevel(logging.DEBUG)
     h = RotatingFileHandler(
         LOG_PATH, maxBytes=1_000_000, backupCount=3, encoding="utf-8"
@@ -23,7 +26,7 @@ def setup() -> None:
     _log.addHandler(h)
 
 
-def set_notify(fn) -> None:
+def set_notify(fn: Optional[Callable[[str, str], None]]) -> None:
     global _notify_fn
     _notify_fn = fn
 
