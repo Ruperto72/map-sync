@@ -29,7 +29,7 @@ _ICONS = {
 class TrayApp:
     def __init__(self):
         self._lock = threading.Lock()
-        self._last_sync = "Never"
+        self._last_sync = "Aldrig"
         self._status = "Ej kontrollerad"
         self._syncing = False
         self._checking = False
@@ -127,14 +127,14 @@ class TrayApp:
     def _do_sync(self) -> None:
         with self._lock:
             self._syncing = True
-            self._status = "Syncing..."
+            self._status = "Synkar..."
         self._refresh()
         try:
             cfg = config.load()
             result = sync_engine.run(cfg)
             with self._lock:
                 if result.errors:
-                    self._status = f"Error: {result.errors[0][:50]}..."
+                    self._status = f"Fel: {result.errors[0][:50]}..."
                 else:
                     self._status = "OK"
                     self._check_result = None
