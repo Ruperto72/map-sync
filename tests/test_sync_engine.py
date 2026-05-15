@@ -95,3 +95,84 @@ def test_removes_empty_dir_after_purge(tmp_path):
     sync_engine.run(_cfg(tmp_path, folders=["FolderA"]))
 
     assert not dst_sub.exists()
+
+
+def test_deletes_folder_removed_from_source(tmp_path):
+    src_a = tmp_path / "src" / "FolderA"
+    src_a.mkdir(parents=True)
+    (src_a / "file.txt").write_text("hello")
+
+    dst_b = tmp_path / "dst" / "FolderB"
+    dst_b.mkdir(parents=True)
+    (dst_b / "old.txt").write_text("old")
+
+    result = sync_engine.run(_cfg(tmp_path, folders="all"))
+
+    assert not dst_b.exists()
+    assert (tmp_path / "dst" / "FolderA" / "file.txt").exists()
+
+
+def test_check_in_sync(tmp_path):
+    src = tmp_path / "src" / "FolderA"
+    dst = tmp_path / "dst" / "FolderA"
+    src.mkdir(parents=True)
+    dst.mkdir(parents=True)
+    (src / "file.txt").write_text("hello")
+    shutil.copy2(str(src / "file.txt"), str(dst / "file.txt"))
+
+    result = sync_engine.check(_cfg(tmp_path, folders="all"))
+
+    assert result.in_sync is True
+    assert result.files_to_copy == 0
+    assert result.files_to_delete == 0
+    assert result.folders_to_delete == 0
+
+
+def test_check_detects_file_to_copy(tmp_path):
+    src = tmp_path / "src" / "FolderA"
+    dst = tmp_path / "dst"
+    src.mkdir(parents=True)
+    dst.mkdir(parents=True)
+    (src / "new.txt").write_text("new")
+
+    result = sync_engine.check(_cfg(tmp_path, folders="all"))
+
+    assert result.in_sync is False
+    assert result.files_to_copy == 1
+
+
+def test_check_detects_file_to_delete(tmp_path):
+    src = tmp_path / "src" / "FolderA"
+    dst = tmp_path / "dst" / "FolderA"
+    src.mkdir(parents=True)
+    dst.mkdir(parents=True)
+    (dst / "orphan.txt").write_text("orphan")
+
+    result = sync_engine.check(_cfg(tmp_path, folders="all"))
+
+    assert result.in_sync is False
+    assert result.files_to_delete == 1
+
+
+def test_check_detects_folder_to_delete(tmp_path):
+    src = tmp_path / "src"
+    dst = tmp_path / "dst" / "OldFolder"
+    src.mkdir(parents=True)
+    dst.mkdir(parents=True)
+    (dst / "file.txt").write_text("x")
+
+    result = sync_engine.check(_cfg(tmp_path, folders="all"))
+
+    assert result.in_sync is False
+    assert result.folders_to_delete == 1
+
+
+def test_check_returns_in_sync_when_destination_missing(tmp_path):
+    (tmp_path / "src").mkdir()
+
+    result = sync_engine.check(Config(
+        source=str(tmp_path / "src"),
+        destination=str(tmp_path / "nonexistent"),
+    ))
+
+    assert result.in_sync is True
