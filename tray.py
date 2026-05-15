@@ -21,6 +21,7 @@ def _make_icon(color: str) -> Image.Image:
 _ICONS = {
     "green": _make_icon("#4CAF50"),
     "yellow": _make_icon("#FFC107"),
+    "orange": _make_icon("#FF9800"),
     "red": _make_icon("#F44336"),
 }
 
@@ -29,8 +30,11 @@ class TrayApp:
     def __init__(self):
         self._lock = threading.Lock()
         self._last_sync = "Never"
-        self._status = "Ready"
+        self._status = "Ej kontrollerad"
         self._syncing = False
+        self._checking = False
+        self._check_result: sync_engine.CheckResult | None = None
+        self._was_in_sync: bool | None = None
         self._icon: pystray.Icon | None = None
 
     def _notify(self, title: str, msg: str) -> None:
@@ -40,11 +44,15 @@ class TrayApp:
     def _current_color(self) -> str:
         with self._lock:
             syncing = self._syncing
-        if syncing:
+            checking = self._checking
+            check_result = self._check_result
+        if syncing or checking:
             return "yellow"
         cfg = config.load()
         if not cfg.destination or not Path(cfg.destination).exists():
             return "red"
+        if check_result is not None and not check_result.in_sync:
+            return "orange"
         return "green"
 
     def _build_menu(self) -> pystray.Menu:
@@ -52,14 +60,28 @@ class TrayApp:
             last_sync = self._last_sync
             status = self._status
             syncing = self._syncing
+            checking = self._checking
         cfg = config.load()
         dest_ok = bool(cfg.destination) and Path(cfg.destination).exists()
+        busy = syncing or checking
 
         def on_sync(icon, item):
             with self._lock:
-                if self._syncing:
+                if self._syncing or self._checking:
                     return
             threading.Thread(target=self._do_sync, daemon=True).start()
+
+        def on_check_now(icon, item):
+            with self._lock:
+                if self._checking or self._syncing:
+                    return
+            threading.Thread(target=self._do_check, daemon=True).start()
+
+        def on_auto_check(icon, item):
+            c = config.load()
+            c.auto_check = not c.auto_check
+            config.save(c)
+            logger.info(f"Auto-check {'enabled' if c.auto_check else 'disabled'}")
 
         def on_autostart(icon, item):
             c = config.load()
@@ -77,11 +99,17 @@ class TrayApp:
             icon.stop()
 
         return pystray.Menu(
-            pystray.MenuItem("Sync now", on_sync, enabled=dest_ok and not syncing),
+            pystray.MenuItem("Sync now", on_sync, enabled=dest_ok and not busy),
+            pystray.MenuItem("Check now", on_check_now, enabled=not busy),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(lambda item: f"Last sync: {self._last_sync}", None, enabled=False),
             pystray.MenuItem(lambda item: f"Status: {self._status}", None, enabled=False),
             pystray.Menu.SEPARATOR,
+            pystray.MenuItem(
+                "Auto-check",
+                on_auto_check,
+                checked=lambda item: config.load().auto_check,
+            ),
             pystray.MenuItem(
                 "Start with Windows",
                 on_autostart,
@@ -109,6 +137,8 @@ class TrayApp:
                     self._status = f"Error: {result.errors[0][:50]}..."
                 else:
                     self._status = "OK"
+                    self._check_result = None
+                    self._was_in_sync = None
                 self._last_sync = datetime.now().strftime("%Y-%m-%d %H:%M")
             if result.errors:
                 logger.notify("Sync failed", result.errors[0])
@@ -122,10 +152,52 @@ class TrayApp:
                 self._syncing = False
             self._refresh()
 
+    def _do_check(self) -> None:
+        with self._lock:
+            if self._checking or self._syncing:
+                return
+            self._checking = True
+            self._status = "Kontrollerar..."
+        self._refresh()
+        try:
+            cfg = config.load()
+            result = sync_engine.check(cfg)
+            with self._lock:
+                prev_in_sync = self._was_in_sync
+                self._check_result = result
+                self._was_in_sync = result.in_sync
+                if result.in_sync:
+                    self._status = "OK"
+                else:
+                    parts = []
+                    if result.files_to_copy:
+                        parts.append(f"{result.files_to_copy} att kopiera")
+                    if result.files_to_delete:
+                        parts.append(f"{result.files_to_delete} att radera")
+                    if result.folders_to_delete:
+                        parts.append(f"{result.folders_to_delete} mapp(ar) att radera")
+                    self._status = "Ur synk — " + ", ".join(parts)
+            if prev_in_sync is True and not result.in_sync:
+                parts = []
+                if result.files_to_copy:
+                    parts.append(f"{result.files_to_copy} filer att kopiera")
+                total_delete = result.files_to_delete + result.folders_to_delete
+                if total_delete:
+                    parts.append(f"{total_delete} att radera")
+                logger.notify("Ur synk", ", ".join(parts) if parts else "Skillnader funna")
+        finally:
+            with self._lock:
+                self._checking = False
+            self._refresh()
+
     def _watcher(self) -> None:
         while True:
-            time.sleep(30)
-            self._refresh()
+            cfg = config.load()
+            time.sleep(cfg.check_interval_seconds)
+            if cfg.auto_check:
+                self._do_check()
+            else:
+                self._refresh()
 
     def run(self) -> None:
         logger.set_notify(self._notify)
