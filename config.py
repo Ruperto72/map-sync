@@ -17,6 +17,8 @@ class Config:
     folders: Union[Literal["all"], list[str]] = "all"
     exclude_patterns: list = field(default_factory=list)
     autostart: bool = False
+    check_interval_seconds: int = 300
+    auto_check: bool = True
 
 
 def load() -> Config:
@@ -30,6 +32,8 @@ def load() -> Config:
         folders=data.get("folders", "all"),
         exclude_patterns=data.get("exclude_patterns", []),
         autostart=data.get("autostart", False),
+        check_interval_seconds=data.get("check_interval_seconds", 300),
+        auto_check=data.get("auto_check", True),
     )
 
 
@@ -42,6 +46,8 @@ def save(cfg: Config) -> None:
                 "folders": cfg.folders,
                 "exclude_patterns": cfg.exclude_patterns,
                 "autostart": cfg.autostart,
+                "check_interval_seconds": cfg.check_interval_seconds,
+                "auto_check": cfg.auto_check,
             },
             f,
             indent=2,
