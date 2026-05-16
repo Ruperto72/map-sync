@@ -4,7 +4,7 @@ from PIL import Image
 
 def _dominant_channel(img: Image.Image, channel: int) -> float:
     """Returnerar andelen pixlar där 'channel' (0=R,1=G,2=B) är störst."""
-    data = list(img.getdata())
+    data = list(img.get_flattened_data())
     opaque = [(r, g, b, a) for r, g, b, a in data if a > 10]
     if not opaque:
         return 0.0
@@ -33,7 +33,7 @@ def test_green_icon_is_green():
 def test_yellow_icon_is_red_green():
     # Gul = hög R och G, låg B
     import tray
-    data = [px for px in tray._ICONS["yellow"].getdata() if px[3] > 10]
+    data = [px for px in tray._ICONS["yellow"].get_flattened_data() if px[3] > 10]
     avg_b = sum(px[2] for px in data) / len(data)
     avg_r = sum(px[0] for px in data) / len(data)
     assert avg_r > avg_b * 2, "Gul ikon saknar gult utseende"
@@ -41,7 +41,7 @@ def test_yellow_icon_is_red_green():
 
 def test_orange_icon_has_orange_pixels():
     import tray
-    data = [px for px in tray._ICONS["orange"].getdata() if px[3] > 10]
+    data = [px for px in tray._ICONS["orange"].get_flattened_data() if px[3] > 10]
     avg_r = sum(px[0] for px in data) / len(data)
     avg_b = sum(px[2] for px in data) / len(data)
     assert avg_r > avg_b * 2
