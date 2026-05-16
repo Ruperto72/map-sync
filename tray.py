@@ -11,18 +11,63 @@ import logger
 import sync_engine
 
 
-def _make_icon(color: str) -> Image.Image:
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+def _hex_to_rgb(h: str) -> tuple[int, int, int]:
+    h = h.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _render_icon(color_hex: str, symbol: str) -> Image.Image:
+    """Rita en 64×64 ikon via 2× supersampling (128×128 → 64×64 LANCZOS).
+
+    symbol: "check" | "arrows" | "cross"
+    """
+    S = 128  # supersampling-canvas
+    rgb = _hex_to_rgb(color_hex)
+    fill = (*rgb, 38)       # 15 % opacitet
+    solid = (*rgb, 255)
+
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    draw.ellipse([4, 4, 60, 60], fill=color)
-    return img
+
+    # Mappform — koordinater i 128×128-rymd (64×64-geometri × 2)
+    folder_pts = [
+        (12, 40), (20, 32), (52, 32), (60, 24),
+        (108, 24), (116, 32), (116, 104),
+        (108, 112), (20, 112), (12, 104),
+    ]
+    draw.polygon(folder_pts, fill=fill)
+    draw.line(folder_pts + [folder_pts[0]], fill=solid, width=7)
+
+    if symbol == "check":
+        # Bock: (17,35)→(27,46)→(47,26) × 2
+        draw.line([(34, 70), (54, 92)], fill=solid, width=10)
+        draw.line([(54, 92), (94, 52)], fill=solid, width=10)
+
+    elif symbol == "arrows":
+        # Cirkulära sync-pilar, centrum (64,72), radius 26
+        bbox = [38, 46, 90, 98]
+        # Övre halvcirkel: vänster → toppen → höger
+        draw.arc(bbox, start=180, end=360, fill=solid, width=7)
+        # Pilspets vid vänster ände (start av övre båge), pekar höger in i bågen
+        draw.polygon([(38, 62), (38, 82), (54, 72)], fill=solid)
+        # Nedre halvcirkel: höger → botten → vänster
+        draw.arc(bbox, start=0, end=180, fill=solid, width=7)
+        # Pilspets vid höger ände (start av nedre båge), pekar vänster in i bågen
+        draw.polygon([(90, 62), (90, 82), (74, 72)], fill=solid)
+
+    elif symbol == "cross":
+        # Kryss: (20,26)→(44,46) och (44,26)→(20,46) × 2
+        draw.line([(40, 52), (88, 92)], fill=solid, width=10)
+        draw.line([(88, 52), (40, 92)], fill=solid, width=10)
+
+    return img.resize((64, 64), Image.LANCZOS)
 
 
 _ICONS = {
-    "green": _make_icon("#4CAF50"),
-    "yellow": _make_icon("#FFC107"),
-    "orange": _make_icon("#FF9800"),
-    "red": _make_icon("#F44336"),
+    "green":  _render_icon("#4CAF50", "check"),
+    "yellow": _render_icon("#FFC107", "arrows"),
+    "orange": _render_icon("#FF9800", "arrows"),
+    "red":    _render_icon("#F44336", "cross"),
 }
 
 
