@@ -1,8 +1,6 @@
 # generate_icon.py
 """Kör en gång: python generate_icon.py  → skapar icon.ico i projektroten."""
 from PIL import Image, ImageDraw
-import struct
-import io
 
 
 def _hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -49,45 +47,13 @@ def _render_active(px: int) -> Image.Image:
     return img.resize((px, px), Image.LANCZOS)
 
 
-def _create_ico_with_multiple_sizes(filename: str, sizes: list[int]) -> None:
-    """Skapa en multi-resolution ICO-fil."""
-    # Generera bilder för alla storlekar
-    images_data = []
-    for size in sizes:
-        img = _render_active(size)
-        png_bytes = io.BytesIO()
-        img.save(png_bytes, format="PNG")
-        images_data.append(png_bytes.getvalue())
-
-    # Skriv ICO-fil med korrekt header och ICONDIRENTRY
-    ico_data = b""
-    ico_data += b"\x00\x00"  # Reserved
-    ico_data += b"\x01\x00"  # Type = ICO
-    ico_data += struct.pack("<H", len(sizes))  # Antal bilder
-
-    # Skriv ICONDIRENTRY för varje bild
-    offset = 6 + 16 * len(sizes)
-    for size, png_data in zip(sizes, images_data):
-        ico_data += bytes([size & 0xFF])  # Width
-        ico_data += bytes([size & 0xFF])  # Height
-        ico_data += b"\x00"  # Color count
-        ico_data += b"\x00"  # Reserved
-        ico_data += b"\x01\x00"  # Color planes
-        ico_data += b"\x20\x00"  # Bits per pixel (32)
-        ico_data += struct.pack("<I", len(png_data))  # Image size
-        ico_data += struct.pack("<I", offset)  # Offset
-        offset += len(png_data)
-
-    # Lägg till alla bild-data
-    for png_data in images_data:
-        ico_data += png_data
-
-    # Spara filen
-    with open(filename, "wb") as f:
-        f.write(ico_data)
-
-
 if __name__ == "__main__":
     sizes = [16, 24, 32, 48, 64, 256]
-    _create_ico_with_multiple_sizes("icon.ico", sizes)
+    imgs = [_render_active(s) for s in sizes]
+    imgs[0].save(
+        "icon.ico",
+        format="ICO",
+        append_images=imgs[1:],
+        sizes=[(s, s) for s in sizes],
+    )
     print("icon.ico skapad med storlekar:", sizes)
