@@ -49,11 +49,6 @@ def _render_active(px: int) -> Image.Image:
 
 if __name__ == "__main__":
     sizes = [16, 24, 32, 48, 64, 256]
-    imgs = [_render_active(s) for s in sizes]
-    imgs[0].save(
-        "icon.ico",
-        format="ICO",
-        append_images=imgs[1:],
-        sizes=[(s, s) for s in sizes],
-    )
+    base = _render_active(256)
+    base.save("icon.ico", sizes=[(s, s) for s in sizes])
     print("icon.ico skapad med storlekar:", sizes)
