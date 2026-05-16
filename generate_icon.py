@@ -25,7 +25,7 @@ def _render_active(px: int) -> Image.Image:
         (int(26 * sc), int(16 * sc)), (int(30 * sc), int(12 * sc)),
         (int(54 * sc), int(12 * sc)), (int(58 * sc), int(16 * sc)),
         (int(58 * sc), int(52 * sc)), (int(54 * sc), int(56 * sc)),
-        (int(20 * sc), int(56 * sc)), (int(6 * sc),  int(52 * sc)),
+        (int(10 * sc), int(56 * sc)), (int(6 * sc),  int(52 * sc)),
     ]
     stroke = max(2, int(3.5 * sc))
     draw.polygon(folder_pts, fill=fill)
