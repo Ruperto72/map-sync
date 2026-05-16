@@ -5,7 +5,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Union
 
-CONFIG_PATH = Path(__file__).parent / "config.json"
+_BASE = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+CONFIG_PATH = _BASE / "config.json"
 _AUTOSTART_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _AUTOSTART_NAME = "MapSync"
 
@@ -59,9 +60,12 @@ def set_autostart(enabled: bool) -> None:
 
     Raises OSError (including PermissionError) if winreg.OpenKey fails.
     """
-    exe = sys.executable
-    script = str(Path(__file__).parent / "main.py")
-    cmd = f'"{exe}" "{script}"'
+    if getattr(sys, "frozen", False):
+        cmd = f'"{sys.executable}"'
+    else:
+        exe = sys.executable
+        script = str(Path(__file__).parent / "main.py")
+        cmd = f'"{exe}" "{script}"'
     key = winreg.OpenKey(
         winreg.HKEY_CURRENT_USER, _AUTOSTART_KEY, 0, winreg.KEY_SET_VALUE
     )
